@@ -17,10 +17,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Build debug APK (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle assembleDebug --no-daemon; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed; waiting before retry $((attempt + 1))/3..."
+              sleep 30
+            fi
+          done
+          exit 1
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Sound-Pad-9-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
